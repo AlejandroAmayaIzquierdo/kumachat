@@ -51,9 +51,7 @@ func (server *Server) Run() {
 }
 
 func (server *Server) handleConnection(conn net.Conn) {
-	defer conn.Close() //TODO ver si lo hacemos aquí
-
-	manager := server.userManager
+	defer conn.Close()
 
 	user := &User{conn: conn}
 
@@ -87,22 +85,28 @@ func (server *Server) handleConnection(conn net.Conn) {
 
 		command.handler(server, user, message)
 
-		if user.Nick != "" && user.UserName != "" && !user.Registered {
-			err := manager.Add(user)
-
-			if err != nil {
-				if errors.Is(err, ErrNickAlreadyUsed) {
-
-				}
-				return
-			}
-			user.Registered = true
-			server.SendMessage(":"+server.name+" 001 "+user.Nick+" :Wake the fuck up samurai. We have a city to burn", user)
+		if user.ShouldUserBeRegister() {
+			server.RegisterUser(user)
 		}
-
 	}
 }
 
+func (server *Server) RegisterUser(user *User) {
+	err := server.userManager.Add(user)
+
+	if err != nil {
+		if errors.Is(err, ErrNickAlreadyUsed) {
+			server.SendMessage(ResolveErrorCommand(ERR_ALREADYREGISTERED, server.name, ""), user)
+		}
+
+		return
+	}
+
+	user.Registered = true
+	server.SendMessage(":"+server.name+" 001 "+user.Nick+" :Wake the fuck up samurai. We have a city to burn", user)
+}
+
+// Util
 func (server *Server) SendMessage(msg string, target *User) {
 	message := fmt.Sprintf("%s\r\n", msg)
 	target.conn.Write([]byte(message))

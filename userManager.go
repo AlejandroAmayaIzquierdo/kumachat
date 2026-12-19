@@ -1,17 +1,9 @@
 package main
 
-import (
-	"errors"
-)
-
 type UserManager struct {
 	index int
 	users map[string]*User // by nick name
 }
-
-var ErrNoNickName = errors.New("User nickname isn´t set yet")
-var ErrNoUserName = errors.New("UserName isn´t set yet")
-var ErrNickAlreadyUsed = errors.New("Nickname already used")
 
 func (manager *UserManager) Add(user *User) error {
 

@@ -15,3 +15,7 @@ type User struct {
 }
 
 type Users []User
+
+func (user *User) ShouldUserBeRegister() bool {
+	return user.Nick != "" && user.UserName != "" && !user.Registered
+}
