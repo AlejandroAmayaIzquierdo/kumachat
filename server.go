@@ -1,0 +1,132 @@
+package main
+
+import (
+	"bufio"
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net"
+	"slices"
+	"strings"
+)
+
+type Server struct {
+	name        string
+	userManager *UserManager
+	listener    net.Listener
+}
+
+func NewServer(name string) (*Server, error) {
+
+	listener, err := net.Listen("tcp", ":6667")
+
+	if err != nil {
+		log.Fatal("Error listening:", err)
+		return nil, err
+	}
+
+	server := &Server{
+		name:        name,
+		listener:    listener,
+		userManager: &UserManager{index: 0, users: map[string]*User{}},
+	}
+
+	return server, nil
+}
+
+func (server *Server) Run() {
+	listener := server.listener
+	defer listener.Close()
+
+	for {
+		conn, err := listener.Accept()
+		if err != nil {
+			log.Println("Error accepting connection:", err)
+			continue
+		}
+
+		go server.handleConnection(conn)
+	}
+}
+
+func (server *Server) handleConnection(conn net.Conn) {
+	defer conn.Close() //TODO ver si lo hacemos aquí
+
+	manager := server.userManager
+
+	user := &User{conn: conn}
+
+	reader := bufio.NewReader(conn)
+	for {
+		message, err := reader.ReadString('\n')
+
+		if err != nil && err == io.EOF {
+			// Quit user
+			return
+		}
+
+		if err != nil && err != io.EOF {
+			log.Printf("Read error: %v\n", err)
+			return
+		}
+
+		message = strings.TrimSuffix(message, "\r\n")
+		log.Printf("Message incoming: %s\n", message)
+		command, err := ResolveCommand(message)
+		if err != nil {
+			log.Printf("Error while resolving the command")
+			continue
+		}
+		command_key := command.command
+		if !user.Registered && !slices.Contains(ALLOW_UNREGISTERED_COMMANDS, command_key) {
+			// Si no esta registrado y manda un commando no permitido para no registrados
+			server.SendMessage(":"+server.name+" :You have not registered", user)
+			return
+		}
+
+		command.handler(server, user, message)
+
+		if user.Nick != "" && user.UserName != "" && !user.Registered {
+			err := manager.Add(user)
+
+			if err != nil {
+				if errors.Is(err, ErrNickAlreadyUsed) {
+
+				}
+				return
+			}
+			user.Registered = true
+			server.SendMessage(":"+server.name+" 001 "+user.Nick+" :Wake the fuck up samurai. We have a city to burn", user)
+		}
+
+	}
+}
+
+func (server *Server) SendMessage(msg string, target *User) {
+	message := fmt.Sprintf("%s\r\n", msg)
+	target.conn.Write([]byte(message))
+}
+func (server *Server) BroadCastMessage(msg string, origin *User) {
+	manager := server.userManager
+
+	for _, user := range manager.users {
+		if user.Id == origin.Id {
+			continue
+		}
+		server.SendMessage(msg, user)
+	}
+}
+func (server *Server) BroadCastChannel(msg string, channel string, origin *User) {
+	manager := server.userManager
+
+	for _, user := range manager.users {
+		if user.Id == origin.Id {
+			continue
+		}
+		if user.channel != channel {
+			continue
+		}
+		server.SendMessage(msg, user)
+	}
+}
