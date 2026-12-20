@@ -27,7 +27,7 @@ func nickHandler(server *Server, user *User, msg string) {
 }
 func userHandler(server *Server, user *User, msg string) {
 	if user.Registered {
-		server.SendMessage(ResolveErrorCommand(ERR_ALREADYREGISTERED, server.name, "USER"), user)
+		server.SendMessage(ResolveErrorCommand(ERR_ALREADYREGISTERED, server.name, "USER", user.channel), user)
 		return
 	}
 
@@ -37,7 +37,7 @@ func userHandler(server *Server, user *User, msg string) {
 	userName := parts[1]
 
 	if len(userName) <= 1 {
-		server.SendMessage(ResolveErrorCommand(ERR_NEEDMOREPARAMS, server.name, "USER"), user)
+		server.SendMessage(ResolveErrorCommand(ERR_NEEDMOREPARAMS, server.name, "USER", user.channel), user)
 		return
 	}
 
@@ -63,7 +63,25 @@ func joinHandler(server *Server, user *User, msg string) {
 }
 func privmsgHandler(server *Server, user *User, msg string) {
 	parts := strings.Split(msg, " ")
-	channel := parts[1]
-	source_msg := strings.Split(msg, ":")[len(strings.Split(msg, ":"))-1]
-	server.BroadCastChannel(":"+user.Nick+" PRIVMSG "+channel+" :"+source_msg, channel, user)
+	target := parts[1]
+	text := strings.Split(msg, ":")[len(strings.Split(msg, ":"))-1]
+
+	targetType := target[0] // Primer caracter del canal
+
+	switch targetType {
+	case '#': //Chanel
+		server.BroadCastChannel(":"+user.Nick+" PRIVMSG "+target+" :"+text, target, user)
+	case '$': // whole server
+		server.BroadCastMessage(":"+user.Nick+" PRIVMSG "+target+" :"+text, user)
+	default: // If a channel or server should be a user a private msg
+		target_user := server.userManager.GetByNickName(target)
+
+		if target_user == nil {
+			server.SendMessage(ResolveErrorCommand(ERR_NORECIPIENT, server.name, "PRIVMSG", target), user)
+			return
+		}
+
+		server.SendMessage(":"+user.Nick+" PRIVMSG "+target+" :"+text, target_user)
+	}
+
 }

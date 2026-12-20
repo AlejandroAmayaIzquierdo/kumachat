@@ -96,7 +96,7 @@ func (server *Server) RegisterUser(user *User) {
 
 	if err != nil {
 		if errors.Is(err, ErrNickAlreadyUsed) {
-			server.SendMessage(ResolveErrorCommand(ERR_ALREADYREGISTERED, server.name, ""), user)
+			server.SendMessage(ResolveErrorCommand(ERR_ALREADYREGISTERED, server.name, "", ""), user)
 		}
 
 		return

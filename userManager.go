@@ -27,3 +27,7 @@ func (manager *UserManager) Add(user *User) error {
 
 	return nil
 }
+
+func (manager *UserManager) GetByNickName(nick string) *User {
+	return manager.users[nick]
+}
