@@ -8,7 +8,11 @@ type User struct {
 	UserName string
 	RealName string
 
-	Registered bool
+	AuthPass string
+
+	Authenticating bool
+	Authenticated  bool
+	Registered     bool
 
 	conn    net.Conn
 	channel string
@@ -17,5 +21,5 @@ type User struct {
 type Users []User
 
 func (user *User) ShouldUserBeRegister() bool {
-	return user.Nick != "" && user.UserName != "" && !user.Registered
+	return user.Authenticated && user.Nick != "" && user.UserName != "" && !user.Registered
 }

@@ -10,9 +10,11 @@ func capHandler(server *Server, user *User, msg string) {
 	subcommand := parts[1]
 	switch subcommand {
 	case "LS":
-		server.SendMessage(":"+server.name+" CAP * LS :", user)
+		server.SendMessage(":"+server.name+" CAP * LS :sasl=PLAIN", user)
 	case "REQ":
-		server.SendMessage(":"+server.name+" CAP * NAK :unsupported capabilities", user)
+		extensions := strings.Split(msg, ":")[len(strings.Split(msg, ":"))-1]
+		//TODO Si una extension no esta disponible habria que lanzar NACK
+		server.SendMessage(":"+server.name+" CAP * ACK :"+extensions, user)
 	case "END":
 		log.Println("CAP negotiation completed")
 	default:
@@ -82,6 +84,29 @@ func privmsgHandler(server *Server, user *User, msg string) {
 		}
 
 		server.SendMessage(":"+user.Nick+" PRIVMSG "+target+" :"+text, target_user)
+	}
+
+}
+
+func authenticateHandler(server *Server, user *User, msg string) {
+	if user.Authenticated {
+		return
+	}
+
+	if !user.Authenticating {
+		user.Authenticating = true
+		server.SendMessage("AUTHENTICATE +", user)
+		return
+	}
+
+	pass_buf := strings.Split(msg, " ")[1]
+	user.AuthPass += pass_buf
+
+	if len([]byte(pass_buf)) < 400 { // TODO completar autentificación
+		server.SendMessage(":"+server.name+" 903 :SASL authentication successful", user)
+		user.Authenticated = true
+		user.Authenticating = false
+		user.AuthPass = ""
 	}
 
 }

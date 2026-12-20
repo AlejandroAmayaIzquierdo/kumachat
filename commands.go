@@ -22,7 +22,7 @@ func ResolveCommand(msg string) (Command, error) {
 	return command, nil
 }
 
-var ALLOW_UNREGISTERED_COMMANDS []string = []string{"CAP", "NICK", "USER", "JOIN"}
+var ALLOW_UNREGISTERED_COMMANDS []string = []string{"CAP", "NICK", "USER", "JOIN", "AUTHENTICATE"}
 
 var COMMANDS map[string]Command = map[string]Command{
 	"CAP": {
@@ -48,5 +48,9 @@ var COMMANDS map[string]Command = map[string]Command{
 	"PRIVMSG": {
 		handler: privmsgHandler,
 		command: "PRIVMSG",
+	},
+	"AUTHENTICATE": {
+		handler: authenticateHandler,
+		command: "AUTHENTICATE",
 	},
 }
