@@ -118,6 +118,8 @@ func (server *Server) RegisterUser(user *User) {
 // Util
 func (server *Server) SendMessage(msg string, target *User) {
 	message := fmt.Sprintf("%s\r\n", msg)
+
+	log.Printf("Message send %s", message)
 	target.conn.Write([]byte(message))
 }
 func (server *Server) BroadCastMessage(msg string, origin *User) {

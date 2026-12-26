@@ -8,7 +8,7 @@ type User struct {
 	UserName string
 	RealName string
 
-	AuthPass string
+	buffAuth string
 
 	Authenticating bool
 	Authenticated  bool

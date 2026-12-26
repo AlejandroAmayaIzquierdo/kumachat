@@ -18,6 +18,7 @@ var ErrNoNickName = errors.New("User nickname isn´t set yet")
 var ErrNoUserName = errors.New("UserName isn´t set yet")
 var ErrNickAlreadyUsed = errors.New("Nickname already used")
 var ErrCommandNotFound = errors.New("Command Not Found")
+var ErrAuthFormatMsg = errors.New("Authenticated Message format is wrong")
 
 func ResolveErrorCommand(code ErrorCommand, client_name, command, channel string) string {
 	var toReturn string

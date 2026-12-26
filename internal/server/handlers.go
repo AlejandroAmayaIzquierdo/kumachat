@@ -1,6 +1,8 @@
 package server
 
 import (
+	"encoding/base64"
+	"kumachat/internal/store"
 	"log"
 	"strings"
 )
@@ -100,16 +102,68 @@ func authenticateHandler(server *Server, user *User, msg string) {
 	}
 
 	pass_buf := strings.Split(msg, " ")[1]
-	user.AuthPass += pass_buf
+	user.buffAuth += pass_buf
 
-	if len([]byte(pass_buf)) < 400 {
-		// TODO cambiar authpass porque no es solo la pass viene dividido por fracmentos el usuario y la pass
-		//store.VerifyPass(server.db,"user",pass)
+	if pass_buf == "*" { // Auth aborted
+		server.SendMessage(":"+server.name+" 906 :SASL authentication aborted", user)
+		return
+	}
+
+	if len([]byte(pass_buf)) < 400 || pass_buf == "+" { // Signal end of response
+		data, err := base64.StdEncoding.DecodeString(user.buffAuth)
+
+		if err != nil {
+			server.SendMessage(":"+server.name+" 904 :SASL authentication failed", user)
+			return
+		}
+
+		authData, err := SplitPlainAuthMsg(data)
+
+		if err != nil {
+			server.SendMessage(":"+server.name+" 904 :SASL authentication failed", user)
+			return
+		}
+
+		var authorization = authData[0]
+		var pass = authData[2]
+
+		log.Printf("Auth data %s %s", authorization, pass)
+
+		if authorization == "" || pass == "" {
+			server.SendMessage(":"+server.name+" 904 :SASL authentication failed", user)
+			return
+		}
+
+		ok, err := store.VerifyPass(server.db, authorization, pass)
+
+		if !ok {
+			server.SendMessage(":"+server.name+" 904 :SASL authentication failed", user)
+			return
+		}
 
 		server.SendMessage(":"+server.name+" 903 :SASL authentication successful", user)
 		user.Authenticated = true
 		user.Authenticating = false
-		user.AuthPass = ""
+		user.buffAuth = ""
 	}
 
+}
+
+func SplitPlainAuthMsg(msg []byte) ([3]string, error) {
+	var auth [3]string
+
+	index := 0
+	for _, r := range msg {
+		if r == 0 {
+			index++
+			continue
+		}
+
+		if index > 2 {
+			return auth, ErrAuthFormatMsg
+		}
+		auth[index] += string(r)
+	}
+
+	return auth, nil
 }

@@ -78,12 +78,16 @@ func VerifyPass(db *sql.DB, userName, pass string) (bool, error) {
 	err := db.QueryRow(query, userName).Scan(&encodedPass)
 
 	if err != nil {
+		log.Print("User not exist")
 		return false, err
 	}
 
 	ok, err := argon2.VerifyEncoded([]byte(pass), []byte(encodedPass))
 
+	log.Printf("Verifing encoded pass %s with pass %s and is %t", encodedPass, pass, ok)
+
 	if err != nil {
+		log.Print("Error VerifyEncoded")
 		return false, err
 	}
 
