@@ -1,10 +1,12 @@
-package main
+package server
 
 import (
 	"bufio"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
+	sqlite "kumachat/internal/store"
 	"log"
 	"net"
 	"slices"
@@ -15,6 +17,7 @@ type Server struct {
 	name        string
 	userManager *UserManager
 	listener    net.Listener
+	db          *sql.DB
 }
 
 func NewServer(name string) (*Server, error) {
@@ -22,7 +25,12 @@ func NewServer(name string) (*Server, error) {
 	listener, err := net.Listen("tcp", ":6667")
 
 	if err != nil {
-		log.Fatal("Error listening:", err)
+		return nil, err
+	}
+
+	db, err := sqlite.InitDb()
+
+	if err != nil {
 		return nil, err
 	}
 
@@ -30,6 +38,7 @@ func NewServer(name string) (*Server, error) {
 		name:        name,
 		listener:    listener,
 		userManager: &UserManager{index: 0, users: map[string]*User{}},
+		db:          db,
 	}
 
 	return server, nil

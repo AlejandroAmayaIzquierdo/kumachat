@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"log"
@@ -102,7 +102,10 @@ func authenticateHandler(server *Server, user *User, msg string) {
 	pass_buf := strings.Split(msg, " ")[1]
 	user.AuthPass += pass_buf
 
-	if len([]byte(pass_buf)) < 400 { // TODO completar autentificación
+	if len([]byte(pass_buf)) < 400 {
+		// TODO cambiar authpass porque no es solo la pass viene dividido por fracmentos el usuario y la pass
+		//store.VerifyPass(server.db,"user",pass)
+
 		server.SendMessage(":"+server.name+" 903 :SASL authentication successful", user)
 		user.Authenticated = true
 		user.Authenticating = false
