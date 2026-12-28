@@ -118,8 +118,9 @@ func (server *Server) RegisterUser(user *User) {
 
 	user.Registered = true
 	server.SendMessage(":"+server.name+" 001 "+user.Nick+" :Wake the fuck up samurai. We have a city to burn", user)
+
+	// RPL_ISUPPORT
 	server.SendMessage(fmt.Sprintf(":localhost 005 %s CHANTYPES=# CASEMAPPING=ascii :are supported by this server", user.Nick), user)
-	//server.SendMessage(fmt.Sprintf(":localhost 422 %s :MOTD File is missing", user.Nick), user)
 }
 
 // Util

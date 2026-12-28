@@ -1,0 +1,13 @@
+[
+  {
+    "adapter": "Delve",
+    "label": "Debug kumachat",
+    "request": "launch",
+    "mode": "debug",
+    "program": "./cmd/kumachat",
+    "cwd": "$ZED_WORKTREE_ROOT",
+    "args": [],
+    "buildFlags": [],
+    "env": {}
+  }
+]
