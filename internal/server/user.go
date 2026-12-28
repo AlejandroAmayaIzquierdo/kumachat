@@ -10,6 +10,7 @@ type User struct {
 
 	buffAuth string
 
+	Authorization  string
 	Authenticating bool
 	Authenticated  bool
 	Registered     bool
@@ -21,5 +22,5 @@ type User struct {
 type Users []User
 
 func (user *User) ShouldUserBeRegister() bool {
-	return user.Authenticated && user.Nick != "" && user.UserName != "" && !user.Registered
+	return user.Authenticated && !user.Authenticating && user.Nick != "" && user.UserName != "" && !user.Registered
 }

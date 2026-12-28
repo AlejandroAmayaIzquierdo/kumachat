@@ -69,8 +69,9 @@ func (server *Server) handleConnection(conn net.Conn) {
 		message, err := reader.ReadString('\n')
 
 		if err != nil && err == io.EOF {
-			// Quit user
-			return
+			log.Printf("Quiting user %s", user.Nick)
+			server.userManager.Quit(user)
+			return // Quit user
 		}
 
 		if err != nil && err != io.EOF {
@@ -94,6 +95,10 @@ func (server *Server) handleConnection(conn net.Conn) {
 
 		command.handler(server, user, message)
 
+		if command_key == "QUIT" {
+			return
+		}
+
 		if user.ShouldUserBeRegister() {
 			server.RegisterUser(user)
 		}
@@ -113,6 +118,8 @@ func (server *Server) RegisterUser(user *User) {
 
 	user.Registered = true
 	server.SendMessage(":"+server.name+" 001 "+user.Nick+" :Wake the fuck up samurai. We have a city to burn", user)
+	server.SendMessage(fmt.Sprintf(":localhost 005 %s CHANTYPES=# CASEMAPPING=ascii :are supported by this server", user.Nick), user)
+	//server.SendMessage(fmt.Sprintf(":localhost 422 %s :MOTD File is missing", user.Nick), user)
 }
 
 // Util

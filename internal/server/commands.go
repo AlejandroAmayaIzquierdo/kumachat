@@ -53,4 +53,16 @@ var COMMANDS map[string]Command = map[string]Command{
 		handler: authenticateHandler,
 		command: "AUTHENTICATE",
 	},
+	"NAMES": {
+		handler: namesHandler,
+		command: "NAMES",
+	},
+	"QUIT": {
+		handler: quitHandler,
+		command: "QUIT",
+	},
+	"LIST": {
+		handler: listHandler,
+		command: "LIST",
+	},
 }
