@@ -1,9 +1,16 @@
 package server
 
+import (
+	"uuid"
+)
+
 type UserManager struct {
-	index int
-	users map[string]*User // by nick name
-	// TODO organize a bit may a map by channel it will be better
+	users    map[uuid.UUID]*User // by internal id
+	channels map[string]*Channel // Map of channels by name
+}
+
+func NewUserManager() *UserManager {
+	return &UserManager{users: map[uuid.UUID]*User{}, channels: map[string]*Channel{}}
 }
 
 func (manager *UserManager) Add(user *User) error {
@@ -16,38 +23,63 @@ func (manager *UserManager) Add(user *User) error {
 		return ErrNoUserName
 	}
 
-	_, exist := manager.users[user.Nick]
+	_, exist := manager.users[user.Id]
 
 	if exist {
 		return ErrNickAlreadyUsed
 	}
-	user.Id = manager.index
-	manager.index++
 
-	manager.users[user.Nick] = user
+	manager.users[user.Id] = user
+
+	return nil
+}
+func (manager *UserManager) Quit(user *User) {
+	delete(manager.users, user.Id)
+}
+
+func (manager *UserManager) JoinChannel(channel string, user *User) {
+	_, exist := manager.channels[channel]
+
+	if !exist {
+		manager.channels[channel] = NewChannel(channel)
+	}
+
+	manager.channels[channel].clients[user.Id] = user
+}
+func (manager *UserManager) PartChannel(channel string, user *User) {
+	cur_channel, exist := manager.channels[channel]
+
+	if !exist {
+		return
+	}
+
+	cur_channel.clients[user.Id] = nil
+
+	// TODO delete channel if all users are gone
+}
+
+func (manager *UserManager) GetByNickName(nick string) *User {
+	for _, user := range manager.users {
+		if user.Nick == nick {
+			return user
+		}
+	}
 
 	return nil
 }
 
-func (manager *UserManager) Quit(user *User) {
-	delete(manager.users, user.Nick)
-}
-
-func (manager *UserManager) GetByNickName(nick string) *User {
-	return manager.users[nick]
-}
-
 func (manager *UserManager) GetByChannel(channel string) []*User {
-	var groupedUsers []*User
-	for _, user := range manager.users {
-		if user.channel != channel {
-			continue
-		}
+	val, exist := manager.channels[channel]
 
-		groupedUsers = append(groupedUsers, user)
+	if !exist {
+		//TODO return error
+		return []*User{}
 	}
-
-	return groupedUsers
+	arr := []*User{}
+	for _, v := range val.clients {
+		arr = append(arr, v)
+	}
+	return arr
 }
 
 func (manager *UserManager) GetNicksByChannel(channel string) []string {
@@ -65,24 +97,13 @@ func (manager *UserManager) GetNicksByChannel(channel string) []string {
 }
 
 func (manager *UserManager) GetCountByChannel(channel string) int {
-	users := manager.GetByChannel(channel)
+	if val, ok := manager.channels[channel]; ok {
+		return len(val.clients)
+	}
 
-	return len(users)
+	return 0
 }
 
-func (manager *UserManager) GetAllChannels() map[string]int {
-	channels := map[string]int{}
-
-	for _, user := range manager.users {
-		if user.channel == "" {
-			continue
-		}
-		_, ok := channels[user.channel]
-		if ok {
-			channels[user.channel] += 1
-		} else {
-			channels[user.channel] = 1
-		}
-	}
-	return channels
+func (manager *UserManager) GetAllChannels() map[string]*Channel {
+	return manager.channels
 }

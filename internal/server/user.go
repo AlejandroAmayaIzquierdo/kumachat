@@ -1,9 +1,12 @@
 package server
 
-import "net"
+import (
+	"net"
+	"uuid"
+)
 
 type User struct {
-	Id       int
+	Id       uuid.UUID
 	Nick     string
 	UserName string
 	RealName string
@@ -15,8 +18,8 @@ type User struct {
 	Authenticated  bool
 	Registered     bool
 
-	conn    net.Conn
-	channel string
+	conn        net.Conn
+	cur_channel *Channel // TODO pueden tener más de un canal
 }
 
 type Users []User

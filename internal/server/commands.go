@@ -25,9 +25,18 @@ func ResolveCommand(msg string) (Command, error) {
 var ALLOW_UNREGISTERED_COMMANDS []string = []string{"CAP", "NICK", "USER", "JOIN", "AUTHENTICATE"}
 
 var COMMANDS map[string]Command = map[string]Command{
+	//Connection Messages
 	"CAP": {
 		handler: capHandler,
 		command: "CAP",
+	},
+	"AUTHENTICATE": {
+		handler: authenticateHandler,
+		command: "AUTHENTICATE",
+	},
+	"PASS": {
+		handler: passHandler,
+		command: "PASS",
 	},
 	"NICK": {
 		handler: nickHandler,
@@ -41,28 +50,38 @@ var COMMANDS map[string]Command = map[string]Command{
 		handler: pingHandler,
 		command: "PING",
 	},
-	"JOIN": {
-		handler: joinHandler,
-		command: "JOIN",
-	},
-	"PRIVMSG": {
-		handler: privmsgHandler,
-		command: "PRIVMSG",
-	},
-	"AUTHENTICATE": {
-		handler: authenticateHandler,
-		command: "AUTHENTICATE",
-	},
-	"NAMES": {
-		handler: namesHandler,
-		command: "NAMES",
+	"OPER": {
+		handler: operHandler,
+		command: "OPER",
 	},
 	"QUIT": {
 		handler: quitHandler,
 		command: "QUIT",
 	},
+	// Channel Operations
+	"JOIN": {
+		handler: joinHandler,
+		command: "JOIN",
+	},
+	"PART": {
+		handler: partHandler,
+		command: "PART",
+	},
+	"TOPIC": {
+		handler: topicHandler,
+		command: "PART",
+	},
+	"NAMES": {
+		handler: namesHandler,
+		command: "NAMES",
+	},
 	"LIST": {
 		handler: listHandler,
 		command: "LIST",
+	},
+	// Sending Messages
+	"PRIVMSG": {
+		handler: privmsgHandler,
+		command: "PRIVMSG",
 	},
 }

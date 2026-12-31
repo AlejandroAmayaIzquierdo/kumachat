@@ -27,15 +27,22 @@ func capHandler(server *Server, user *User, msg string) {
 		server.SendMessage(":"+server.name+" 410 * "+subcommand+" :Invalid CAP command", user)
 	}
 }
+
 func nickHandler(server *Server, user *User, msg string) {
 	parts := strings.Split(msg, " ")
 	nick := parts[1]
+
+	if nick == "" {
+		// TODO return err
+		return
+	}
 	log.Printf("Nick Updated to %s", nick)
 	user.Nick = nick
 }
+
 func userHandler(server *Server, user *User, msg string) {
 	if user.Registered {
-		server.SendMessage(ResolveErrorCommand(ERR_ALREADYREGISTERED, server.name, "USER", user.channel), user)
+		server.SendMessage(ResolveErrorCommand(ERR_ALREADYREGISTERED, server.name, "USER", user.cur_channel.name), user)
 		return
 	}
 
@@ -45,7 +52,7 @@ func userHandler(server *Server, user *User, msg string) {
 	userName := parts[1]
 
 	if len(userName) <= 1 {
-		server.SendMessage(ResolveErrorCommand(ERR_NEEDMOREPARAMS, server.name, "USER", user.channel), user)
+		server.SendMessage(ResolveErrorCommand(ERR_NEEDMOREPARAMS, server.name, "USER", user.cur_channel.name), user)
 		return
 	}
 
@@ -61,6 +68,7 @@ func pingHandler(server *Server, user *User, msg string) {
 			user)
 	}
 }
+
 func joinHandler(server *Server, user *User, msg string) {
 
 	if !user.Registered {
@@ -68,13 +76,14 @@ func joinHandler(server *Server, user *User, msg string) {
 	}
 
 	parts := strings.Split(msg, " ")
-	user.channel = parts[1]
+	channel := parts[1]
 
-	log.Printf("User: %s change channel to %s\n", user.Nick, user.channel)
-	server.SendMessage(
-		fmt.Sprintf(":%s!%s@%s JOIN %s", user.Nick, user.UserName, server.name, user.channel),
-		user)
+	server.userManager.JoinChannel(channel, user)
+
+	log.Printf("User: %s change channel to %s\n", user.Nick, channel)
+	server.SendMessage(fmt.Sprintf(":%s!%s@%s JOIN %s", user.Nick, user.UserName, server.name, channel), user)
 }
+
 func privmsgHandler(server *Server, user *User, msg string) {
 	parts := strings.Split(msg, " ")
 	target := parts[1]
@@ -99,6 +108,7 @@ func privmsgHandler(server *Server, user *User, msg string) {
 	}
 
 }
+
 func authenticateHandler(server *Server, user *User, msg string) {
 	if user.Authenticated {
 		return
@@ -162,11 +172,13 @@ func authenticateHandler(server *Server, user *User, msg string) {
 	}
 
 }
+
 func namesHandler(server *Server, user *User, msg string) {
 
 	parts := strings.Split(msg, " ")
 	target := parts[1]
 
+	// If channel doesn´t exist return err msg
 	users := server.userManager.GetNicksByChannel(target)
 
 	if len(users) > 0 {
@@ -177,6 +189,7 @@ func namesHandler(server *Server, user *User, msg string) {
 	server.SendMessage(
 		fmt.Sprintf(":%s 366 %s %s :End of /NAMES list", server.name, user.Nick, target), user)
 }
+
 func listHandler(server *Server, user *User, msg string) {
 	parameters := strings.Replace(msg, "LIST", "", 1)
 	parameters = strings.TrimPrefix(parameters, " ")
@@ -188,8 +201,8 @@ func listHandler(server *Server, user *User, msg string) {
 
 	// First if parameters is empty return all channel
 	if parameters == "" {
-		for channel, count := range channels {
-			server.SendMessage(fmt.Sprintf(":%s 322 %s %s %d :Topic", server.name, user.UserName, channel, count), user)
+		for _, channel := range channels {
+			server.SendMessage(fmt.Sprintf(":%s 322 %s %s %d :%s", server.name, user.UserName, channel.name, len(channel.clients), channel.topic), user)
 		}
 	}
 
@@ -216,6 +229,22 @@ func quitHandler(server *Server, user *User, msg string) {
 	server.SendMessage("ERROR :"+reason, user)
 
 	server.userManager.Quit(user)
+}
+
+func passHandler(server *Server, user *User, msg string) {
+	server.SendMessage(ResolveErrorCommand(ERR_ALREADYREGISTERED, server.name, "PASS", user.cur_channel.name), user)
+}
+
+func operHandler(server *Server, user *User, msg string) {
+	// TODO
+}
+
+func partHandler(server *Server, user *User, msg string) {
+	// TODO
+}
+
+func topicHandler(server *Server, user *User, msg string) {
+	// TODO
 }
 
 // Util
