@@ -2,10 +2,12 @@ package server
 
 import (
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"kumachat/internal/store"
 	"log"
 	"strings"
+	"time"
 )
 
 func capHandler(server *Server, user *User, msg string) {
@@ -42,7 +44,7 @@ func nickHandler(server *Server, user *User, msg string) {
 
 func userHandler(server *Server, user *User, msg string) {
 	if user.Registered {
-		server.SendMessage(ResolveErrorCommand(ERR_ALREADYREGISTERED, server.name, "USER", user.cur_channel.name), user)
+		server.SendMessage(ResolveErrorCommand(ERR_ALREADYREGISTERED, server.name, "USER", ""), user)
 		return
 	}
 
@@ -52,13 +54,14 @@ func userHandler(server *Server, user *User, msg string) {
 	userName := parts[1]
 
 	if len(userName) <= 1 {
-		server.SendMessage(ResolveErrorCommand(ERR_NEEDMOREPARAMS, server.name, "USER", user.cur_channel.name), user)
+		server.SendMessage(ResolveErrorCommand(ERR_NEEDMOREPARAMS, server.name, "USER", ""), user)
 		return
 	}
 
 	user.UserName = userName
 	user.RealName = realName
 }
+
 func pingHandler(server *Server, user *User, msg string) {
 	parts := strings.Split(msg, " ")
 	if len(parts) > 1 {
@@ -76,12 +79,14 @@ func joinHandler(server *Server, user *User, msg string) {
 	}
 
 	parts := strings.Split(msg, " ")
-	channel := parts[1]
+	params := parts[1]
 
-	server.userManager.JoinChannel(channel, user)
+	for channel := range strings.SplitSeq(params, ",") {
+		server.userManager.JoinChannel(channel, user)
 
-	log.Printf("User: %s change channel to %s\n", user.Nick, channel)
-	server.SendMessage(fmt.Sprintf(":%s!%s@%s JOIN %s", user.Nick, user.UserName, server.name, channel), user)
+		log.Printf("User: %s change channel to %s\n", user.Nick, channel)
+		server.BroadCastChannel(fmt.Sprintf(":%s!%s@%s JOIN %s", user.Nick, user.UserName, server.name, channel), channel)
+	}
 }
 
 func privmsgHandler(server *Server, user *User, msg string) {
@@ -93,7 +98,7 @@ func privmsgHandler(server *Server, user *User, msg string) {
 
 	switch targetType {
 	case '#': //Chanel
-		server.BroadCastChannel(":"+user.Nick+" PRIVMSG "+target+" :"+text, target, user)
+		server.BroadCastChannelWithOrigin(":"+user.Nick+" PRIVMSG "+target+" :"+text, target, user)
 	case '$': // whole server
 		server.BroadCastMessage(":"+user.Nick+" PRIVMSG "+target+" :"+text, user)
 	default: // If a channel or server should be a user a private msg
@@ -211,7 +216,7 @@ func listHandler(server *Server, user *User, msg string) {
 
 	if len(channels) > 0 {
 		for _, channel := range params_channels {
-			channel_count := channels[channel]
+			channel_count := len(channels[channel].clients)
 			server.SendMessage(fmt.Sprintf(":%s 322 %s %s %d :Topic", server.name, user.UserName, channel, channel_count), user)
 		}
 	}
@@ -232,7 +237,7 @@ func quitHandler(server *Server, user *User, msg string) {
 }
 
 func passHandler(server *Server, user *User, msg string) {
-	server.SendMessage(ResolveErrorCommand(ERR_ALREADYREGISTERED, server.name, "PASS", user.cur_channel.name), user)
+	server.SendMessage(ResolveErrorCommand(ERR_ALREADYREGISTERED, server.name, "PASS", ""), user)
 }
 
 func operHandler(server *Server, user *User, msg string) {
@@ -240,11 +245,85 @@ func operHandler(server *Server, user *User, msg string) {
 }
 
 func partHandler(server *Server, user *User, msg string) {
-	// TODO
+	if !user.Registered {
+		return
+	}
+
+	parts := strings.Split(msg, " ")
+
+	if len(parts) <= 1 {
+		server.SendMessage(ResolveErrorCommand(ERR_NEEDMOREPARAMS, server.name, "PART", ""), user)
+		return
+	}
+
+	channels := parts[1]
+
+	reason := "No reason"
+	if len(parts) == 3 {
+		reason = parts[2]
+	}
+
+	for channel := range strings.SplitSeq(channels, ",") {
+		err := server.userManager.PartChannel(channel, user)
+
+		if err != nil {
+			if errors.Is(err, ErrNoSuchChannel) {
+				server.SendMessage(ResolveErrorCommand(ERR_NOSUCHCHANNEL, server.name, "PART", channel), user)
+			} else if errors.Is(err, ErrNotOnChannel) {
+				server.SendMessage(ResolveErrorCommand(ERR_NOTONCHANNEL, server.name, "PART", channel), user)
+			}
+
+			continue
+		}
+
+		server.BroadCastChannel(fmt.Sprintf(":%s PART %s :%s", server.name, channel, reason), channel)
+	}
 }
 
 func topicHandler(server *Server, user *User, msg string) {
-	// TODO
+	parts := strings.SplitN(msg, " ", 3)
+
+	if len(parts) < 2 || parts[1] == "" {
+		server.SendMessage(fmt.Sprintf(":%s 461 %s TOPIC :Not enough parameters", server.name, user.Nick), user)
+		return
+	}
+
+	channelKey := parts[1]
+	topic := strings.TrimPrefix(parts[2], ":")
+
+	channel := server.userManager.channels[channelKey]
+
+	if channel == nil {
+		server.SendMessage(ResolveErrorCommand(ERR_NOSUCHCHANNEL, server.name, "TOPIC", channelKey), user)
+		return
+	}
+
+	if _, ok := channel.clients[user.Id]; !ok {
+		server.SendMessage(ResolveErrorCommand(ERR_NOTONCHANNEL, server.name, "TOPIC", channelKey), user)
+		return
+	}
+
+	if len(parts) == 2 { // Only to read topic
+		if channel.topic == "" {
+			server.SendMessage(fmt.Sprintf(":%s 331 %s %s :No topic is set", server.name, user.Nick, channelKey), user)
+			return
+		}
+		server.SendMessage(fmt.Sprintf(":%s 332 %s %s :%s", server.name, user.Nick, channelKey, channel.topic), user)
+		server.SendMessage(fmt.Sprintf(":%s 333 %s %s %s %d", server.name, user.Nick, channelKey, user.Nick, time.Now().Unix()), user)
+		return
+	}
+
+	if topic == channel.topic {
+		server.SendMessage(fmt.Sprintf(":%s 331 %s :No topic is set", server.name, channelKey), user)
+		return
+	}
+
+	// TODO check oper privilage and also channel modes if its get implemented on the future
+	channel.topic = topic
+	channel.topicSetBy = user.Nick
+	channel.topicSetAt = time.Now().Unix()
+
+	server.BroadCastChannel(fmt.Sprintf(":%s!%s@%s TOPIC %s :%s", user.Nick, user.UserName, server.name, channelKey, channel.topic), channelKey)
 }
 
 // Util

@@ -45,17 +45,29 @@ func (manager *UserManager) JoinChannel(channel string, user *User) {
 	}
 
 	manager.channels[channel].clients[user.Id] = user
+
+	user.channels[channel] = manager.channels[channel]
 }
-func (manager *UserManager) PartChannel(channel string, user *User) {
+
+func (manager *UserManager) PartChannel(channel string, user *User) error {
 	cur_channel, exist := manager.channels[channel]
 
 	if !exist {
-		return
+		return ErrNoSuchChannel
 	}
 
-	cur_channel.clients[user.Id] = nil
+	_, user_on_channel := cur_channel.clients[user.Id]
+	if !user_on_channel {
+		return ErrNotOnChannel
+	}
+	delete(cur_channel.clients, user.Id) // Deleted from channel
+	delete(user.channels, channel)       // delete channel ref from user data
 
-	// TODO delete channel if all users are gone
+	if cur_channel.ChannelEmpty() {
+		delete(manager.channels, channel)
+	}
+
+	return nil
 }
 
 func (manager *UserManager) GetByNickName(nick string) *User {

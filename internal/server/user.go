@@ -18,11 +18,15 @@ type User struct {
 	Authenticated  bool
 	Registered     bool
 
-	conn        net.Conn
-	cur_channel *Channel // TODO pueden tener más de un canal
+	conn     net.Conn
+	channels map[string]*Channel
 }
 
 type Users []User
+
+func NewUser(conn net.Conn) *User {
+	return &User{conn: conn, Id: uuid.NewV7(), channels: map[string]*Channel{}}
+}
 
 func (user *User) ShouldUserBeRegister() bool {
 	return user.Authenticated && !user.Authenticating && user.Nick != "" && user.UserName != "" && !user.Registered

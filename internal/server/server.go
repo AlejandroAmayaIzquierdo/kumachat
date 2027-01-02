@@ -11,7 +11,6 @@ import (
 	"net"
 	"slices"
 	"strings"
-	"uuid"
 )
 
 type Server struct {
@@ -63,7 +62,7 @@ func (server *Server) Run() {
 func (server *Server) handleConnection(conn net.Conn) {
 	defer conn.Close()
 
-	user := &User{conn: conn, Id: uuid.NewV7()}
+	user := NewUser(conn)
 
 	reader := bufio.NewReader(conn)
 	for {
@@ -141,16 +140,21 @@ func (server *Server) BroadCastMessage(msg string, origin *User) {
 		server.SendMessage(msg, user)
 	}
 }
-func (server *Server) BroadCastChannel(msg string, channel string, origin *User) {
+func (server *Server) BroadCastChannelWithOrigin(msg string, channel string, origin *User) {
 	current_users := server.userManager.GetByChannel(channel)
 
 	for _, user := range current_users {
 		if user.Id == origin.Id {
 			continue
 		}
-		if user.cur_channel != nil && user.cur_channel.name != channel {
-			continue
-		}
+		server.SendMessage(msg, user)
+	}
+}
+
+func (server *Server) BroadCastChannel(msg string, channel string) {
+	current_users := server.userManager.GetByChannel(channel)
+
+	for _, user := range current_users {
 		server.SendMessage(msg, user)
 	}
 }
